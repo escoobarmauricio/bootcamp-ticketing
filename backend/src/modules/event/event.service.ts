@@ -1,4 +1,5 @@
 import { AppError } from "../../errors/AppError";
+import { hasAtMostTwoDecimals } from "../../utils/validation";
 import { EventRepository } from "./event.repository";
 import { Event } from "./event.types";
 import { CreateEventInput, EventQuery } from "./event.validation";
@@ -23,6 +24,9 @@ export class EventService {
     }
     if (!Number.isInteger(input.stockDisponible) || input.stockDisponible < 0) {
       throw AppError.badRequest("El stock debe ser un entero mayor o igual a 0");
+    }
+    if (!hasAtMostTwoDecimals(input.precio) || input.precio < 0) {
+      throw AppError.badRequest("El precio debe ser mayor o igual a 0 y tener como máximo 2 decimales");
     }
     return this.events.create(input);
   }

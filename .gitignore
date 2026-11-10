@@ -12,3 +12,5 @@ build/
 
 # Registros de errores
 *.log
+# Base temporal creada durante verificaciones locales
+backend/undefined/

@@ -1,6 +1,7 @@
 import { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../errors/AppError";
+import { PG_ERRORS, pgErrorCode } from "../utils/pg-errors";
 
 /** Rutas inexistentes -> 404 con el formato estándar. */
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -15,6 +16,17 @@ function toAppError(err: unknown): AppError | undefined {
   if (err instanceof AppError) return err;
   if (err instanceof ZodError) return AppError.fromZod(err);
   if (isMalformedJson(err)) return AppError.badRequest("El cuerpo de la petición no es un JSON válido");
+  // Red de seguridad para errores de PostgreSQL que no tradujo el repositorio.
+  switch (pgErrorCode(err)) {
+    case PG_ERRORS.invalidTextRepresentation:
+      return AppError.badRequest("Id o valor con formato inválido");
+    case PG_ERRORS.foreignKeyViolation:
+      return AppError.badRequest("Se hace referencia a un recurso que no existe");
+    case PG_ERRORS.uniqueViolation:
+      return AppError.conflict();
+    case PG_ERRORS.checkViolation:
+      return AppError.conflict("La operación no cumple las reglas de los datos");
+  }
   return undefined;
 }
 

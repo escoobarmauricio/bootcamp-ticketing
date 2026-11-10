@@ -1,5 +1,6 @@
 # Ticket API - pruebas con la extensión REST Client (humao.rest-client)
-# ANTES: npm run seed  y  npm run dev   (puerto 3000 por defecto)
+# ANTES: npm run db:migrate, npm run seed y npm run dev   (puerto 3000 por defecto)
+# Los ids son UUID (ej. 3f2b8c1e-...); cópialos de las respuestas.
 #
 # USUARIOS DEL SEED (contraseña: Tickets2026)
 #   admin@tickets.io      admin

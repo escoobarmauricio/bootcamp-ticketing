@@ -1,48 +1,58 @@
 # Ticket API
 
 API REST para la venta de entradas de eventos (estilo Ticketmaster) con **reservas temporales** y **control estricto de stock**.
-Node.js + TypeScript + Express 5 + MongoDB (Mongoose).
+Node.js + TypeScript + Express 5 + PostgreSQL (`pg`, migraciones SQL).
 
 ## Instalación
 
-Requisitos: Node.js 20+ y una base MongoDB (local en tu PC o Atlas; ver `docs/MONGO-LOCAL.md` en la raíz del repo).
+Requisitos: Node.js 20+ y PostgreSQL 13+ con una base vacía (ver `docs/POSTGRES.md` en la raíz del repo).
 
 ```bash
 cd backend
 npm install
 cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
-npm run seed              # BORRA y recrea los datos de ejemplo de la base configurada
+npm run db:migrate        # crea/actualiza las tablas (solo aplica migraciones nuevas)
+npm run seed              # datos de ejemplo; no borra nada y se puede repetir
 npm run dev               # http://localhost:3000/api
 ```
 
 | Variable | Obligatoria | Descripción |
 |---|---|---|
-| `MONGO_URI` | Sí | Cadena de conexión **terminada en el nombre de la base**. Local: `mongodb://127.0.0.1:27017/tickets`. Atlas: `mongodb+srv://USUARIO:CLAVE@CLUSTER.mongodb.net/tickets?...` |
+| `DATABASE_URL` | Sí | Conexión a PostgreSQL. Local: `postgres://postgres:CLAVE@127.0.0.1:5432/tickets`. En la nube suele llevar `?sslmode=require` |
+| `DB_POOL_MAX` | No | Conexiones máximas del pool (por defecto `10`) |
 | `JWT_SECRET` | Sí | Secreto para firmar los tokens |
 | `PORT` | No | Puerto (por defecto `3000`) |
 | `JWT_EXPIRES_IN` | No | Duración del token (por defecto `1d`) |
 | `BCRYPT_SALT_ROUNDS` | No | Costo del hash (por defecto `10`) |
 | `BOOKING_HOLD_MINUTES` | No | Minutos que una reserva bloquea el stock (por defecto `5`) |
 | `EXPIRATION_SWEEP_SECONDS` | No | Cada cuánto se buscan reservas vencidas (por defecto `30`) |
+| `MONGO_URI` | No | Solo para `npm run migrate:mongo` (copiar datos de la versión MongoDB) |
+| `TEST_DATABASE_URL` | No | Base para `npm test`; su nombre debe contener `test`. Si falta, se usa un PostgreSQL temporal |
 
-Otros comandos: `npm run build`, `npm start`, `npm run typecheck`.
+Otros comandos: `npm test`, `npm run build`, `npm start`, `npm run typecheck`, `npm run migrate:mongo` (ver `docs/MIGRAR-DESDE-MONGO.md`).
 
-## Modelos
+## Modelo de datos (PostgreSQL)
 
-| Entidad | Campos |
-|---|---|
-| **User** | `nombre`, `email` (único), `password` (bcrypt), `rol`: `user` \| `admin` \| `organizer` (por defecto `user`) |
-| **Event** | `titulo`, `descripcion`, `fecha`, `ubicacion {nombreLugar, ciudad, coordenadas [longitud, latitud]}`, `esLocal`, `precio`, `stockDisponible` |
-| **Booking** | `id_usuario`, `id_evento`, `cantidad`, `estado`: `PENDING` \| `COMPLETED` \| `EXPIRED`, `expiresAt` |
-| **Ticket** | `id_reserva` (único), `codigoQR` (único), `estado`: `ACTIVO` \| `USADO` \| `CANCELADO`, `montoPagado`, `fechaCompra` |
+El esquema está en [`migrations/001_esquema_inicial.sql`](migrations/001_esquema_inicial.sql). Los ids son **UUID**.
 
-## Cómo funciona el stock
+| Tabla | Columnas | Restricciones e índices |
+|---|---|---|
+| **users** | `nombre`, `email`, `password` (bcrypt), `rol`: `user` \| `admin` \| `organizer` | `email` único y en minúsculas; `rol` con CHECK |
+| **events** | `titulo`, `descripcion`, `fecha`, `nombre_lugar`, `ciudad`, `longitud`, `latitud`, `es_local`, `precio` NUMERIC(12,2), `stock_disponible` | `stock_disponible >= 0` y `precio >= 0` (CHECK); coordenadas en rango; índice por `fecha` |
+| **bookings** | `id_usuario` → users, `id_evento` → events, `cantidad`, `precio_unitario` NUMERIC(12,2), `estado`: `PENDING` \| `COMPLETED` \| `EXPIRED`, `expires_at` | claves foráneas; `cantidad > 0`; índices por usuario, por evento y parcial de `PENDING` por vencimiento |
+| **tickets** | `id_reserva` → bookings, `codigo_qr`, `estado`: `ACTIVO` \| `USADO` \| `CANCELADO`, `monto_pagado` NUMERIC(14,2), `fecha_compra` | `id_reserva` **único** (un ticket y un QR por reserva); `codigo_qr` único |
 
-1. **Reservar** (`POST /api/bookings`): descuenta `stockDisponible` con una única operación atómica de MongoDB (`findOneAndUpdate` con filtro `stockDisponible >= cantidad` + `$inc`). Si no alcanza, responde `409` y no cambia nada. Así, aunque lleguen 20 compradores a la vez por 5 entradas, ganan exactamente 5.
-2. La reserva queda `PENDING` con `expiresAt = ahora + BOOKING_HOLD_MINUTES`.
-3. **Pagar** (`POST /api/bookings/:id/pay`, pago simulado): pasa la reserva a `COMPLETED` solo si sigue vigente (transición atómica) y emite el **ticket** con su `codigoQR`. Si dos pagos llegan a la vez, uno solo gana. `montoPagado = precio × cantidad`.
-4. **Expiración:** si pasa `expiresAt` sin pago, la reserva pasa a `EXPIRED` y el stock se repone **una sola vez**. Lo hace un job periódico y, además, se liberan las vencidas antes de cada reserva nueva, para que el stock sea siempre exacto. Pagar una reserva vencida responde `409`.
-5. **Control de acceso** (`POST /api/tickets/validate`): consume el QR (`ACTIVO` → `USADO`, atómico). El mismo código no puede entrar dos veces.
+Las respuestas JSON mantienen los nombres de siempre (`stockDisponible`, `ubicacion.coordenadas`, `codigoQR`, `montoPagado`…); los repositorios traducen de columnas a ese formato. Los importes se guardan como `NUMERIC` exacto, se calculan en SQL y se devuelven como número. Las reservas ahora incluyen además `precioUnitario`. Al crear un evento, `precio` admite como máximo 2 decimales.
+
+## Cómo funciona el stock (transacciones)
+
+1. **Reservar** (`POST /api/bookings`): en **una transacción** se descuenta el stock con un `UPDATE ... WHERE stock_disponible >= cantidad` y se crea la reserva guardando el **precio vigente**. PostgreSQL bloquea la fila del evento: aunque lleguen 20 compradores a la vez por 5 entradas, ganan exactamente 5. Si algo falla, se deshacen los dos pasos.
+2. La reserva queda `PENDING` con `expires_at = ahora + BOOKING_HOLD_MINUTES` (reloj de la base).
+3. **Pagar** (`POST /api/bookings/:id/pay`, pago simulado): en **una transacción** pasa la reserva a `COMPLETED` (solo si sigue vigente) y emite el **ticket** con su `codigoQR`. Si dos pagos llegan a la vez, uno solo gana; el índice único en `id_reserva` impide un segundo ticket. `montoPagado = precio_unitario × cantidad`, calculado en SQL.
+4. **Expiración:** en **una transacción** las reservas vencidas pasan a `EXPIRED` (`FOR UPDATE SKIP LOCKED`: cada reserva la reclama un solo proceso) y se repone su stock **una sola vez**. Lo hace un job periódico y, además, se liberan las vencidas antes de cada reserva nueva. Pagar una reserva vencida responde `409`.
+5. **Control de acceso** (`POST /api/tickets/validate`): consume el QR (`ACTIVO` → `USADO` con un `UPDATE` condicional). El mismo código no puede entrar dos veces.
+
+Los repositorios reciben la conexión en el constructor. `createTransactionRunner` (en `src/db/repositories.ts`) entrega repositorios que comparten **la misma conexión y transacción**; fuera de una transacción usan el pool.
 
 ## Roles
 
@@ -92,6 +102,8 @@ Contraseña de todos: `Tickets2026`
 | `organizer@tickets.io` | organizer |
 | `lucia@tickets.io`, `tomas@tickets.io` | user |
 
+El seed **no borra nada**: inserta los usuarios cuyo email no existe y los eventos cuyo título no existe.
+
 4 eventos, uno de ellos con solo 5 entradas para probar el control de stock y otro con `esLocal: false` (Buenos Aires).
 
 ## Pruebas manuales
@@ -103,18 +115,26 @@ Contraseña de todos: `Tickets2026`
 ```
 src/
 ├── app.ts / server.ts        # composición de dependencias y arranque
-├── config/                   # env y conexión a MongoDB
+├── config/                   # env, pool de PostgreSQL y helper de transacciones
+├── db/                       # migrador y fábrica de repositorios/transacciones
 ├── jobs/expiration.job.ts    # repone el stock de reservas vencidas
 ├── middlewares/              # auth, roles, validación (Zod), logger, errores
 ├── modules/{auth,user,event,booking,ticket}/
-│                             # routes → controller → service → repository → model
+│                             # routes → controller → service → repository (SQL)
+├── scripts/                  # migrate, migrate-from-mongo
 └── seeds/seeder.ts
+migrations/                   # 001_esquema_inicial.sql ...
+tests/                        # npm test
 ```
 
-Controllers solo manejan req/res (`try/catch` + `next(error)`); la lógica vive en los services; solo los repositories hablan con Mongoose.
+Controllers solo manejan req/res (`try/catch` + `next(error)`); la lógica vive en los services; solo los repositories escriben SQL (siempre con parámetros `$1, $2…`).
 
 ## Límites conocidos
 
 - El pago es **simulado**: no hay pasarela. `POST /bookings/:id/pay` representa el pago aprobado.
 - `codigoQR` es el texto a codificar; la imagen del QR la genera el frontend.
-- Las operaciones críticas son atómicas por documento (sin transacciones multi-documento): si el servidor se cae justo entre dos pasos, puede quedar una reserva sin ticket o stock sin reponer, y requeriría una corrección manual.
+- Los ids pasaron de ObjectId (24 hex) a UUID: los ids y tokens JWT de la versión MongoDB ya no valen (hay que volver a iniciar sesión).
+
+## Pruebas automáticas
+
+`npm test` levanta un **PostgreSQL temporal** (paquete `embedded-postgres`, se borra al terminar) y corre `tests/*.test.ts` con `node:test`: flujo completo, sobreventa con 20 compras simultáneas, pagos y lecturas de QR simultáneas, expiración concurrente, rollback ante fallas entre operaciones, validación de ids e importes, restricciones de la base, seed idempotente e importación desde MongoDB (incluida la devolución del stock de reservas omitidas). Para usar otra base: `TEST_DATABASE_URL` (su nombre debe contener `test`, porque se vacía).

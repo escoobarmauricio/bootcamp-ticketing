@@ -1,11 +1,12 @@
 import { createApp } from "./app";
-import { connectDatabase, disconnectDatabase } from "./config/database";
+import { checkDatabase, createPool } from "./config/database";
 import { env } from "./config/env";
 import { startExpirationJob } from "./jobs/expiration.job";
 
 async function main() {
-  await connectDatabase();
-  const { app, bookingService } = createApp();
+  const pool = createPool(env.databaseUrl, env.dbPoolMax);
+  await checkDatabase(pool);
+  const { app, bookingService } = createApp(pool);
   const stopJob = startExpirationJob(bookingService, env.expirationSweepSeconds);
 
   const server = app.listen(env.port, () => {
@@ -16,7 +17,7 @@ async function main() {
   const shutdown = () => {
     stopJob();
     server.close(async () => {
-      await disconnectDatabase();
+      await pool.end();
       process.exit(0);
     });
   };

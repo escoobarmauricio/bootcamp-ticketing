@@ -11,9 +11,8 @@ export class TicketService {
   ) {}
 
   /** Tickets del usuario: los de sus reservas completadas. */
-  async listMine(userId: string): Promise<Ticket[]> {
-    const mine = (await this.bookings.findByUser(userId)).filter((b) => b.estado === "COMPLETED");
-    return this.tickets.findByReservas(mine.map((b) => b.id));
+  listMine(userId: string): Promise<Ticket[]> {
+    return this.tickets.findByUser(userId);
   }
 
   /** Un ticket lo ve su dueño o un admin. */

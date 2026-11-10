@@ -12,4 +12,5 @@ export interface Ticket {
   fechaCompra: Date;
 }
 
-export type NewTicket = Pick<Ticket, "id_reserva" | "codigoQR" | "montoPagado">;
+/** El monto se calcula en la base (precio_unitario × cantidad de la reserva), con NUMERIC exacto. */
+export type NewTicket = Pick<Ticket, "id_reserva" | "codigoQR">;

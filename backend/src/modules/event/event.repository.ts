@@ -1,67 +1,121 @@
-import { HydratedDocument } from "mongoose";
-import { escapeRegex } from "../../utils/validation";
-import { EventDoc, EventModel } from "./event.model";
-import { Coordenadas, Event, EventFilters, NewEvent } from "./event.types";
+import { Queryable } from "../../config/database";
+import { escapeLike, toAmount } from "../../utils/validation";
+import { Event, EventFilters, NewEvent } from "./event.types";
 
 export interface EventRepository {
   findById(id: string): Promise<Event | undefined>;
   findAll(filters?: EventFilters): Promise<Event[]>;
   create(data: NewEvent): Promise<Event>;
   /**
-   * Descuenta stock de forma atómica, solo si alcanza.
-   * Devuelve false (sin tocar nada) cuando no hay stock suficiente o el evento no existe.
+   * Descuenta stock de forma atómica, solo si alcanza y el evento no comenzó.
+   * Devuelve el precio vigente (texto NUMERIC exacto) para guardarlo en la reserva,
+   * o undefined (sin tocar nada) si no hay stock suficiente.
    */
-  reserveStock(id: string, quantity: number): Promise<boolean>;
+  reserveStock(id: string, quantity: number): Promise<string | undefined>;
   /** Repone stock (reserva vencida). */
   releaseStock(id: string, quantity: number): Promise<void>;
 }
 
-const toDomain = (doc: HydratedDocument<EventDoc>): Event => ({
-  id: doc.id,
-  titulo: doc.titulo,
-  descripcion: doc.descripcion,
-  fecha: doc.fecha,
+interface EventRow {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  fecha: Date;
+  nombre_lugar: string;
+  ciudad: string;
+  longitud: number;
+  latitud: number;
+  es_local: boolean;
+  precio: string; // NUMERIC llega como texto
+  stock_disponible: number;
+  created_at: Date;
+}
+
+const COLUMNS =
+  "id, titulo, descripcion, fecha, nombre_lugar, ciudad, longitud, latitud, es_local, precio, stock_disponible, created_at";
+
+/** Mantiene la forma de respuesta de siempre: ubicacion { nombreLugar, ciudad, coordenadas [lng, lat] }. */
+const toDomain = (row: EventRow): Event => ({
+  id: row.id,
+  titulo: row.titulo,
+  descripcion: row.descripcion,
+  fecha: row.fecha,
   ubicacion: {
-    nombreLugar: doc.ubicacion.nombreLugar,
-    ciudad: doc.ubicacion.ciudad,
-    coordenadas: [doc.ubicacion.coordenadas[0], doc.ubicacion.coordenadas[1]] as Coordenadas,
+    nombreLugar: row.nombre_lugar,
+    ciudad: row.ciudad,
+    coordenadas: [row.longitud, row.latitud],
   },
-  esLocal: doc.esLocal,
-  precio: doc.precio,
-  stockDisponible: doc.stockDisponible,
-  createdAt: doc.createdAt,
+  esLocal: row.es_local,
+  precio: toAmount(row.precio),
+  stockDisponible: row.stock_disponible,
+  createdAt: row.created_at,
 });
 
-export class MongoEventRepository implements EventRepository {
+export class PgEventRepository implements EventRepository {
+  constructor(private readonly db: Queryable) {}
+
   async findById(id: string) {
-    const doc = await EventModel.findById(id);
-    return doc ? toDomain(doc) : undefined;
+    const { rows } = await this.db.query<EventRow>(`SELECT ${COLUMNS} FROM events WHERE id = $1`, [id]);
+    return rows[0] ? toDomain(rows[0]) : undefined;
   }
 
   async findAll(filters: EventFilters = {}) {
-    const docs = await EventModel.find({
-      ...(filters.ciudad ? { "ubicacion.ciudad": { $regex: escapeRegex(filters.ciudad), $options: "i" } } : {}),
-      ...(filters.titulo ? { titulo: { $regex: escapeRegex(filters.titulo), $options: "i" } } : {}),
-      ...(filters.esLocal !== undefined ? { esLocal: filters.esLocal } : {}),
-    }).sort({ fecha: 1 });
-    return docs.map(toDomain);
+    const where: string[] = [];
+    const values: unknown[] = [];
+    if (filters.ciudad) {
+      values.push(`%${escapeLike(filters.ciudad)}%`);
+      where.push(`ciudad ILIKE $${values.length}`);
+    }
+    if (filters.titulo) {
+      values.push(`%${escapeLike(filters.titulo)}%`);
+      where.push(`titulo ILIKE $${values.length}`);
+    }
+    if (filters.esLocal !== undefined) {
+      values.push(filters.esLocal);
+      where.push(`es_local = $${values.length}`);
+    }
+    const { rows } = await this.db.query<EventRow>(
+      `SELECT ${COLUMNS} FROM events ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY fecha, id`,
+      values,
+    );
+    return rows.map(toDomain);
   }
 
   async create(data: NewEvent) {
-    return toDomain(await EventModel.create(data));
+    const { rows } = await this.db.query<EventRow>(
+      `INSERT INTO events (titulo, descripcion, fecha, nombre_lugar, ciudad, longitud, latitud, es_local, precio, stock_disponible)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING ${COLUMNS}`,
+      [
+        data.titulo,
+        data.descripcion,
+        data.fecha,
+        data.ubicacion.nombreLugar,
+        data.ubicacion.ciudad,
+        data.ubicacion.coordenadas[0],
+        data.ubicacion.coordenadas[1],
+        data.esLocal,
+        data.precio,
+        data.stockDisponible,
+      ],
+    );
+    return toDomain(rows[0]);
   }
 
   async reserveStock(id: string, quantity: number) {
-    // Filtro + $inc en una sola operación: dos compradores simultáneos nunca pueden
-    // llevarse la misma última entrada (MongoDB serializa la escritura sobre el documento).
-    const updated = await EventModel.findOneAndUpdate(
-      { _id: id, stockDisponible: { $gte: quantity } },
-      { $inc: { stockDisponible: -quantity } },
+    // UPDATE condicional: PostgreSQL bloquea la fila del evento, así que dos compradores
+    // simultáneos se atienden de a uno y el segundo vuelve a evaluar "stock >= cantidad"
+    // con el stock ya descontado. Nunca se vende la misma última entrada dos veces.
+    const { rows } = await this.db.query<{ precio: string }>(
+      `UPDATE events SET stock_disponible = stock_disponible - $2
+       WHERE id = $1 AND stock_disponible >= $2 AND fecha > now()
+       RETURNING precio`,
+      [id, quantity],
     );
-    return updated !== null;
+    return rows[0]?.precio;
   }
 
   async releaseStock(id: string, quantity: number) {
-    await EventModel.updateOne({ _id: id }, { $inc: { stockDisponible: quantity } });
+    await this.db.query("UPDATE events SET stock_disponible = stock_disponible + $2 WHERE id = $1", [id, quantity]);
   }
 }

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { hasAtMostTwoDecimals } from "../../utils/validation";
+
+/** Mayor precio que entra en la columna NUMERIC(12,2). */
+export const MAX_PRECIO = 9_999_999_999.99;
 
 export const createEventSchema = z.object({
   titulo: z.string().trim().min(3, "Mínimo 3 caracteres").max(120, "Máximo 120 caracteres"),
@@ -18,7 +22,11 @@ export const createEventSchema = z.object({
     ),
   }),
   esLocal: z.boolean("Debe ser true o false").default(true),
-  precio: z.number("Debe ser un número").min(0, "El precio no puede ser negativo"),
+  precio: z
+    .number("Debe ser un número")
+    .min(0, "El precio no puede ser negativo")
+    .max(MAX_PRECIO, `El precio no puede superar ${MAX_PRECIO}`)
+    .refine(hasAtMostTwoDecimals, "El precio admite como máximo 2 decimales"),
   stockDisponible: z.number("Debe ser un número").int("Debe ser entero").min(0).max(1_000_000),
 });
 

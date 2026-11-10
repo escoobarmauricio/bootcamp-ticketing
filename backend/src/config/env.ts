@@ -13,8 +13,10 @@ function required(...names: string[]): string {
 
 export const env = {
   port: Number(process.env.PORT || 3000),
-  // MONGODB_URI se acepta como alternativa a MONGO_URI.
-  mongoUri: required("MONGO_URI", "MONGODB_URI"),
+  /** Cadena de conexión de PostgreSQL, por ejemplo postgres://usuario:clave@127.0.0.1:5432/tickets */
+  databaseUrl: required("DATABASE_URL"),
+  /** Conexiones máximas del pool de PostgreSQL. */
+  dbPoolMax: Number(process.env.DB_POOL_MAX || 10),
   jwtSecret: required("JWT_SECRET"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "1d",
   saltRounds: Number(process.env.BCRYPT_SALT_ROUNDS || 10),

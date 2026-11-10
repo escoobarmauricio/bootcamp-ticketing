@@ -1,10 +1,10 @@
 # Estado del proyecto
 
-_Última actualización: 5 de noviembre de 2026_
+_Última actualización: 10 de noviembre de 2026 (migración a PostgreSQL)_
 
 ## En pocas palabras
 
-El **backend ya funciona de punta a punta**: se pueden registrar usuarios, crear eventos, reservar entradas (bloqueando el stock 5 minutos), pagar (simulado) y recibir un ticket con código QR, que además se puede validar en la puerta del evento. Quedó probado con 34 verificaciones automáticas, incluyendo compras simultáneas.
+El **backend ya funciona de punta a punta**: se pueden registrar usuarios, crear eventos, reservar entradas (bloqueando el stock 5 minutos), pagar (simulado) y recibir un ticket con código QR, que además se puede validar en la puerta del evento. Quedó probado con 24 pruebas automáticas, incluyendo compras simultáneas.
 
 Lo que falta es ampliar el backend (tareas abajo) y construir el frontend en React.
 
@@ -22,7 +22,7 @@ Extras: seed con datos de ejemplo, `requests.http` con todo el flujo, manejo de 
 
 ## Cómo está cuidado el stock (lo más delicado)
 
-- El descuento de stock es **una sola operación atómica** de MongoDB: aunque 20 personas compren a la vez las últimas 5 entradas, ganan exactamente 5 y el stock nunca queda negativo.
+- El descuento de stock es **un único `UPDATE` condicional** en PostgreSQL, dentro de la misma transacción que crea la reserva: aunque 20 personas compren a la vez las últimas 5 entradas, ganan exactamente 5 y el stock nunca queda negativo.
 - Pagar es también atómico: dos pagos simultáneos de la misma reserva emiten **un solo ticket**.
 - Un job revisa cada 30 s las reservas vencidas y repone su stock; además se libera el stock vencido antes de cada reserva nueva.
 
@@ -43,7 +43,7 @@ Estas decisiones las tomó una sola persona para avanzar rápido. **Conviene que
 
 ### 2. ¿Dónde corre la base de datos en desarrollo?
 
-**Propuesta:** MongoDB **en la PC de cada integrante** (ver [`MONGO-LOCAL.md`](MONGO-LOCAL.md)): sin cuentas, sin compartir contraseñas y sin pisarse los datos con `npm run seed`. **Atlas** ([`ATLAS.md`](ATLAS.md)) queda para una base compartida o para cuando se publique la API.
+**Decidido:** se migró de MongoDB a **PostgreSQL**. Propuesta: PostgreSQL **en la PC de cada integrante** (ver [`POSTGRES.md`](POSTGRES.md)); un PostgreSQL en la nube (Neon, Supabase…) para una base compartida o para publicar la API.
 
 ### 3. Pago simulado o real
 Hoy `POST /api/bookings/:id/pay` simula un pago aprobado. Decidir si en la entrega final se integra una pasarela real (por ejemplo Mercado Pago) o se deja simulado.
@@ -54,7 +54,7 @@ Cuando el equipo decida, anótenlo aquí para que quede a la vista:
 | # | Decisión | Resultado | Fecha |
 |---|---|---|---|
 | 1 | Lenguaje del backend | _pendiente_ | |
-| 2 | Base de datos en desarrollo | _pendiente_ | |
+| 2 | Base de datos en desarrollo | PostgreSQL; cada integrante usa su propia base. | 10/11/2026 |
 | 3 | Pago simulado o real | _pendiente_ | |
 
 ## Qué falta (backend) — ideas para repartir
@@ -67,16 +67,16 @@ Cuando el equipo decida, anótenlo aquí para que quede a la vista:
 | 4 | Listados para organizer/admin | Reservas y tickets por evento, ventas totales. |
 | 5 | Imagen del QR | Endpoint que devuelva el QR como imagen (librería `qrcode`) a partir del `codigoQR`. |
 | 6 | Pago real | Reemplazar el pago simulado por Mercado Pago (si el equipo lo decide). |
-| 7 | **Tests automáticos** | Jest + Supertest para los flujos críticos (stock, expiración, QR). |
+| 7 | ~~Tests automáticos~~ | Hecho: `npm test` (node:test + PostgreSQL temporal) cubre stock, pagos, expiración, QR, concurrencia y rollbacks. |
 | 8 | Documentación interactiva | Swagger/OpenAPI en `/api/docs`. |
-| 9 | Mejoras | Paginación en `/events`, `helmet` y límite de peticiones, transacciones de MongoDB. |
+| 9 | Mejoras | Paginación en `/events`, `helmet` y límite de peticiones. |
 | 10 | Despliegue | Publicar la API (Render, Railway…) y conectarla a una base de producción. |
 
 Sugerencia de reparto: una persona por tarea, cada una en su rama (ver el flujo en el [README](../README.md#trabajo-en-equipo)). Las tareas 2, 3 y 4 tocan módulos distintos, así que casi no generan conflictos.
 
 ## Cómo probar lo que ya existe
 
-1. Sigue "Empezar en 5 pasos" del [README](../README.md) (con MongoDB [local](MONGO-LOCAL.md) o en [Atlas](ATLAS.md)).
+1. Sigue "Empezar en 5 pasos" del [README](../README.md) (con PostgreSQL, ver [`POSTGRES.md`](POSTGRES.md)).
 2. Abre `backend/requests.http` y ejecuta en orden: logins → eventos → reserva → pago → ticket → validar QR.
 3. Usuarios del seed (contraseña de todos: `Tickets2026`): `admin@tickets.io`, `organizer@tickets.io`, `lucia@tickets.io`, `tomas@tickets.io`.
 
@@ -85,4 +85,5 @@ Sugerencia de reparto: una persona por tarea, cada una en su rama (ver el flujo 
 - **Lenguaje:** el backend está en TypeScript; es una decisión abierta (ver [Decisiones para discutir en equipo](#decisiones-para-discutir-en-equipo)).
 - Los datos de ejemplo se crean con fechas relativas a "hoy", así que los eventos siempre quedan a futuro.
 - El pago es simulado: `POST /api/bookings/:id/pay` representa un pago aprobado.
-- Límites conocidos: sin transacciones multi-documento (si el servidor se cae justo entre dos pasos, puede requerir una corrección manual).
+- Las operaciones de varios pasos (stock + reserva, pago + ticket, expiración + devolución de stock) son transacciones de PostgreSQL: se guardan juntas o no se guarda ninguna.
+- Los ids son UUID. Los datos de la versión MongoDB se copian con `npm run migrate:mongo` (ver [`MIGRAR-DESDE-MONGO.md`](MIGRAR-DESDE-MONGO.md)).

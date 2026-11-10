@@ -1,6 +1,6 @@
-import { HydratedDocument } from "mongoose";
+import { Queryable } from "../../config/database";
 import { AppError } from "../../errors/AppError";
-import { UserDoc, UserModel } from "./user.model";
+import { isUniqueViolation } from "../../utils/pg-errors";
 import { NewUser, Rol, User } from "./user.types";
 
 export interface UserRepository {
@@ -11,44 +11,65 @@ export interface UserRepository {
   updateRol(id: string, rol: Rol): Promise<User | undefined>;
 }
 
-const toDomain = (doc: HydratedDocument<UserDoc>): User => ({
-  id: doc.id,
-  nombre: doc.nombre,
-  email: doc.email,
-  password: doc.password,
-  rol: doc.rol,
-  createdAt: doc.createdAt,
+interface UserRow {
+  id: string;
+  nombre: string;
+  email: string;
+  password: string;
+  rol: Rol;
+  created_at: Date;
+}
+
+const COLUMNS = "id, nombre, email, password, rol, created_at";
+
+const toDomain = (row: UserRow): User => ({
+  id: row.id,
+  nombre: row.nombre,
+  email: row.email,
+  password: row.password,
+  rol: row.rol,
+  createdAt: row.created_at,
 });
 
-export class MongoUserRepository implements UserRepository {
+export class PgUserRepository implements UserRepository {
+  constructor(private readonly db: Queryable) {}
+
   async findById(id: string) {
-    const doc = await UserModel.findById(id);
-    return doc ? toDomain(doc) : undefined;
+    const { rows } = await this.db.query<UserRow>(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id]);
+    return rows[0] ? toDomain(rows[0]) : undefined;
   }
 
   async findByEmail(email: string) {
-    const doc = await UserModel.findOne({ email: email.toLowerCase() });
-    return doc ? toDomain(doc) : undefined;
+    const { rows } = await this.db.query<UserRow>(`SELECT ${COLUMNS} FROM users WHERE email = $1`, [
+      email.trim().toLowerCase(),
+    ]);
+    return rows[0] ? toDomain(rows[0]) : undefined;
   }
 
   async findAll() {
-    return (await UserModel.find().sort({ createdAt: 1 })).map(toDomain);
+    const { rows } = await this.db.query<UserRow>(`SELECT ${COLUMNS} FROM users ORDER BY created_at, id`);
+    return rows.map(toDomain);
   }
 
   async create(data: NewUser) {
     try {
-      return toDomain(await UserModel.create(data));
+      const { rows } = await this.db.query<UserRow>(
+        `INSERT INTO users (nombre, email, password, rol) VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
+        [data.nombre, data.email.trim().toLowerCase(), data.password, data.rol],
+      );
+      return toDomain(rows[0]);
     } catch (err) {
-      // Dos registros simultáneos con el mismo email: lo resuelve el índice único.
-      if ((err as { code?: number }).code === 11000) {
-        throw AppError.conflict("El email ya está registrado");
-      }
+      // Dos registros simultáneos con el mismo email: lo resuelve la restricción UNIQUE.
+      if (isUniqueViolation(err)) throw AppError.conflict("El email ya está registrado");
       throw err;
     }
   }
 
   async updateRol(id: string, rol: Rol) {
-    const doc = await UserModel.findByIdAndUpdate(id, { rol }, { returnDocument: "after", runValidators: true });
-    return doc ? toDomain(doc) : undefined;
+    const { rows } = await this.db.query<UserRow>(`UPDATE users SET rol = $2 WHERE id = $1 RETURNING ${COLUMNS}`, [
+      id,
+      rol,
+    ]);
+    return rows[0] ? toDomain(rows[0]) : undefined;
   }
 }

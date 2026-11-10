@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/AppError";
+import { isUuid } from "../../utils/validation";
 import { UserRepository } from "../user/user.repository";
 import { isRol, Rol, toPublicUser } from "../user/user.types";
 import { AuthResult, TokenPayload } from "./auth.types";
@@ -34,7 +35,7 @@ export class AuthService {
     } catch {
       throw AppError.unauthorized("Token inválido o expirado");
     }
-    if (typeof payload === "string" || !payload.sub || !isRol(payload.rol)) {
+    if (typeof payload === "string" || !isUuid(payload.sub) || !isRol(payload.rol)) {
       throw AppError.unauthorized("Token inválido o expirado");
     }
     return { sub: payload.sub, rol: payload.rol };

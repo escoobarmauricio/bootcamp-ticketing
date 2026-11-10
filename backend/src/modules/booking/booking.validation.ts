@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { objectId } from "../../utils/validation";
+import { entityId } from "../../utils/validation";
 
 /** Máximo de entradas por reserva (evita acaparar el stock de un evento). */
 export const MAX_TICKETS_PER_BOOKING = 10;
 
 export const createBookingSchema = z.object({
-  id_evento: objectId,
+  id_evento: entityId,
   cantidad: z
     .number("Debe ser un número")
     .int("Debe ser un entero")

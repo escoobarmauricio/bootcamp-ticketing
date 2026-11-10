@@ -4,7 +4,7 @@ Proyecto final grupal del bootcamp: plataforma para **vender y reservar entradas
 
 | Parte | Tecnología | Estado |
 |---|---|---|
-| Backend (`/backend`) | Node.js, TypeScript, Express 5, MongoDB Atlas (Mongoose), JWT, bcrypt, Zod | Base funcionando |
+| Backend (`/backend`) | Node.js, TypeScript, Express 5, PostgreSQL (`pg`, migraciones SQL), JWT, bcrypt, Zod | Base funcionando |
 | Frontend (`/frontend`) | React | Pendiente |
 
 > **Resumen de avances, decisiones a discutir y tareas pendientes:** [`docs/PROGRESO.md`](docs/PROGRESO.md)
@@ -17,12 +17,12 @@ Proyecto final grupal del bootcamp: plataforma para **vender y reservar entradas
    cd bootcamp-ticketing/backend
    npm install
    ```
-2. **Ten una base de datos MongoDB.** Elige una opción:
-   - **A (recomendada para desarrollar): MongoDB en tu PC.** Sigue [`docs/MONGO-LOCAL.md`](docs/MONGO-LOCAL.md). Cada persona tiene su propia base, sin cuentas ni contraseñas compartidas.
-   - **B: MongoDB Atlas (en la nube).** Sigue [`docs/ATLAS.md`](docs/ATLAS.md). Sirve para una base compartida o para publicar la API.
-3. **Crea tu `.env`**: `cp .env.example .env` (en PowerShell: `Copy-Item .env.example .env`) y completa `MONGO_URI` y `JWT_SECRET`. Con MongoDB local: `MONGO_URI=mongodb://127.0.0.1:27017/tickets`.
-4. **Carga datos de ejemplo**: `npm run seed` (¡borra y recrea la base de **tu** `.env`!).
+2. **Ten PostgreSQL 13+ y una base vacía** (por ejemplo `tickets`). Sigue [`docs/POSTGRES.md`](docs/POSTGRES.md). Cada persona usa su propia base.
+3. **Crea tu `.env`**: `cp .env.example .env` (en PowerShell: `Copy-Item .env.example .env`) y completa `DATABASE_URL` y `JWT_SECRET`. Ejemplo local: `DATABASE_URL=postgres://postgres:TU_CLAVE@127.0.0.1:5432/tickets`.
+4. **Crea las tablas y carga datos de ejemplo**: `npm run db:migrate` y luego `npm run seed` (ninguno borra datos; se pueden repetir).
 5. **Arranca la API**: `npm run dev` → `http://localhost:3000/api/health`.
+
+Pruebas automáticas: `npm test` (levanta un PostgreSQL temporal propio; no toca tu base). ¿Venían de la versión con MongoDB? Para copiar esos datos: [`docs/MIGRAR-DESDE-MONGO.md`](docs/MIGRAR-DESDE-MONGO.md).
 
 Para probar los endpoints usa `backend/requests.http` (extensión *REST Client* de VS Code). La documentación de la API está en [`backend/README.md`](backend/README.md).
 
@@ -30,7 +30,7 @@ Para probar los endpoints usa `backend/requests.http` (extensión *REST Client* 
 
 ### Reglas básicas
 - **No se trabaja directo en `main`.** Cada tarea va en su propia rama y entra por Pull Request.
-- **Cada persona usa su propia base de datos** (la de su PC, o `tickets_tunombre` si usan Atlas). El comando `seed` borra todo lo que haya en la base configurada: si dos personas comparten base, se pisan los datos.
+- **Cada persona usa su propia base de datos** (la de su PC, o `tickets_tunombre` si usan un PostgreSQL compartido en la nube), así las pruebas manuales de uno no afectan a otro.
 - **Nunca se sube el `.env`** (ya está en `.gitignore`). Las credenciales se comparten por un canal privado del equipo, jamás por el repositorio.
 - Código en inglés donde ya lo está (nombres de archivos y clases) y mensajes de la API en español. Los campos de datos siguen el diseño del equipo (`titulo`, `fecha`, `id_usuario`…).
 
@@ -41,6 +41,7 @@ git pull                                # trae lo último del equipo
 git checkout -b feature/nombre-corto    # ej: feature/editar-eventos
 # ... programa, prueba con requests.http ...
 npm run typecheck                       # debe terminar sin errores
+npm test                                # pruebas automáticas
 git add .
 git commit -m "Agrega edición de eventos"
 git push -u origin feature/nombre-corto
@@ -55,11 +56,13 @@ El backend está dividido en módulos (`backend/src/modules/{auth,user,event,boo
 bootcamp-ticketing/
 ├── README.md
 ├── docs/
-│   ├── MONGO-LOCAL.md  # instalar MongoDB en Windows (opción recomendada)
-│   ├── ATLAS.md        # alternativa: MongoDB Atlas en la nube
+│   ├── POSTGRES.md            # instalar y configurar PostgreSQL
+│   ├── MIGRAR-DESDE-MONGO.md  # copiar los datos de la versión anterior (MongoDB)
 │   └── PROGRESO.md     # qué está hecho, decisiones a discutir y qué falta
 └── backend/
     ├── README.md       # documentación de la API y de las reglas de negocio
     ├── requests.http   # pruebas manuales de todos los endpoints
-    └── src/            # app.ts, server.ts, config, jobs, middlewares, modules, seeds
+    ├── migrations/     # esquema de la base en archivos .sql numerados
+    ├── tests/          # pruebas automáticas (npm test)
+    └── src/            # app.ts, server.ts, config, db, jobs, middlewares, modules, scripts, seeds
 ```

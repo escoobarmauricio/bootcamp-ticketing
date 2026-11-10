@@ -1,4 +1,4 @@
-/** Punto geográfico [longitud, latitud], el orden que usan MongoDB y los mapas (GeoJSON). */
+/** Punto geográfico [longitud, latitud], el orden que usan los mapas (GeoJSON). */
 export type Coordenadas = [longitud: number, latitud: number];
 
 export interface Ubicacion {
