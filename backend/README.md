@@ -28,8 +28,15 @@ npm run dev               # http://localhost:3000/api
 | `EXPIRATION_SWEEP_SECONDS` | No | Cada cuánto se buscan reservas vencidas (por defecto `30`) |
 | `MONGO_URI` | No | Solo para `npm run migrate:mongo` (copiar datos de la versión MongoDB) |
 | `TEST_DATABASE_URL` | No | Base para `npm test`; su nombre debe contener `test`. Si falta, se usa un PostgreSQL temporal |
+| `TURNSTILE_MODE` | Sí | `test` para localhost, `live` con claves reales al publicar |
+| `TURNSTILE_SECRET_KEY` | Sí | Clave secreta de Cloudflare; solo en el backend |
+| `TURNSTILE_HOSTNAMES` | En live | Dominios autorizados, separados por comas y sin protocolo |
+| `API_PROXY_SECRET` | Sí | Secreto compartido con Next.js; mínimo 32 caracteres |
+| `MAX_PENDING_BOOKINGS` | No | Máximo de reservas vigentes sin pagar por usuario; por defecto 3 |
 
 Otros comandos: `npm test`, `npm run build`, `npm start`, `npm run typecheck`, `npm run migrate:mongo` (ver `docs/MIGRAR-DESDE-MONGO.md`).
+
+Registro y reserva requieren `X-Turnstile-Token`. Un exceso de intentos devuelve `429` con `Retry-After`. La migración `002_proteccion_abuso.sql` agrega los contadores persistentes y el registro de tokens usados. Configuración y límites: [`../docs/ANTIBOTS.md`](../docs/ANTIBOTS.md).
 
 ## Modelo de datos (PostgreSQL)
 

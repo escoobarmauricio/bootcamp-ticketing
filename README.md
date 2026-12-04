@@ -45,6 +45,12 @@ Incluye cartelera con filtros, mapas, registro e ingreso, reserva con cuenta reg
 
 Frontend desarrollado por **Tomás Acosta**, incorporado desde [`tony9928-creator/Ticketing-app`](https://github.com/tony9928-creator/Ticketing-app/commit/08aab8c36fe9dd6b402f5cc3db6bcbc1f0614671), conservando la autoría del commit y adaptándolo a la API PostgreSQL del equipo.
 
+## Protección contra bots
+
+Turnstile verifica registro y reservas desde Express. Hay límites de intentos para registro, login y reservas, y un máximo de **3 reservas pendientes por usuario**, protegido frente a solicitudes simultáneas. Los controles se guardan en PostgreSQL.
+
+Los `.env.example` usan claves de prueba para localhost: **no detectan bots reales**. En una instalación existente, agregar las variables nuevas y ejecutar `npm run db:migrate`. Para activar claves reales y configurar el alojamiento: [`docs/ANTIBOTS.md`](docs/ANTIBOTS.md). La API rechaza la configuración de prueba en producción.
+
 ## Trabajo en equipo
 
 ### Reglas básicas

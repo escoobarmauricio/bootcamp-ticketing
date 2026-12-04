@@ -1,8 +1,10 @@
 import "./setup-env";
 import { once } from "node:events";
+import { randomUUID } from "node:crypto";
 import { AddressInfo } from "node:net";
 import { Pool } from "pg";
-import { createApp } from "../src/app";
+import { AppOptions, createApp } from "../src/app";
+import { RATE_POLICIES } from "../src/security/protection";
 import { createPool } from "../src/config/database";
 import { runMigrations } from "../src/db/migrate";
 import { Rol } from "../src/modules/user/user.types";
@@ -15,10 +17,15 @@ export interface TestContext {
 }
 
 /** Pool + migraciones + API escuchando en un puerto libre. */
-export async function startTestContext(): Promise<TestContext> {
+export async function startTestContext(options: AppOptions = {}): Promise<TestContext> {
   const pool = createPool(process.env.DATABASE_URL!, 30);
   await runMigrations(pool);
-  const { app, bookingService } = createApp(pool, { quiet: true });
+  const policies = Object.fromEntries(Object.entries(RATE_POLICIES).map(([key, value]) => [key, { ...value, limit: 10000 }])) as typeof RATE_POLICIES;
+  const mockRequest: typeof fetch = async () => Response.json({ success: true, hostname: "example.com", metadata: { result_with_testing_key: true } });
+  const { app, bookingService } = createApp(pool, {
+    ...options, quiet: true,
+    security: { request: mockRequest, policies, ...options.security },
+  });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
@@ -35,7 +42,7 @@ export async function startTestContext(): Promise<TestContext> {
 
 /** Vacía las tablas de la base de PRUEBAS entre test y test. */
 export async function resetDb(pool: Pool) {
-  await pool.query("TRUNCATE tickets, bookings, events, users RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE captcha_tokens, request_limits, tickets, bookings, events, users RESTART IDENTITY CASCADE");
 }
 
 export interface ApiResponse {
@@ -49,6 +56,7 @@ export async function api(base: string, method: string, path: string, token?: st
     headers: {
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "X-Turnstile-Token": `${path === "/bookings" ? "booking" : "register"}-${randomUUID()}`,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });

@@ -47,6 +47,10 @@ export class BookingService {
     await this.expireStale();
 
     return this.transaction(async ({ events, bookings }) => {
+      await bookings.lockUser(userId);
+      if (await bookings.countPending(userId) >= env.security.maxPendingBookings) {
+        throw AppError.conflict(`Ya tenés ${env.security.maxPendingBookings} reservas pendientes. Pagá una o esperá a que venza`);
+      }
       const precio = await events.reserveStock(id_evento, cantidad);
       if (precio === undefined) throw AppError.conflict("No hay stock suficiente para la cantidad solicitada");
       return bookings.create({

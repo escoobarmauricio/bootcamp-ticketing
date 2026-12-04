@@ -1,5 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { headers as requestHeaders } from "next/headers";
+import { isIP } from "node:net";
 import { getToken } from "./session";
 import type { ApiErrorBody } from "./types";
 
@@ -27,11 +29,24 @@ interface Options {
   body?: unknown;
   /** true: envía el JWT de la sesión. Si la API responde 401, se cierra la sesión. */
   auth?: boolean;
+  captchaToken?: string;
 }
 
-export async function api<T>(path: string, { method = "GET", body, auth = false }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = "GET", body, auth = false, captchaToken }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (captchaToken !== undefined) headers["X-Turnstile-Token"] = captchaToken;
+  if (method !== "GET") {
+    const incoming = await requestHeaders();
+    const trustedHeader = process.env.TRUSTED_CLIENT_IP_HEADER;
+    const clientIp = trustedHeader ? incoming.get(trustedHeader)?.split(",")[0]?.trim() : "127.0.0.1";
+    const secret = process.env.API_PROXY_SECRET;
+    if (!secret || !clientIp || !isIP(clientIp) || (process.env.NODE_ENV === "production" && !trustedHeader)) {
+      throw new ApiError(503, "El servidor no tiene configurada la protección de solicitudes");
+    }
+    headers["X-Ticketing-Client-IP"] = clientIp;
+    headers["X-Api-Proxy-Secret"] = secret;
+  }
 
   if (auth) {
     const token = await getToken();

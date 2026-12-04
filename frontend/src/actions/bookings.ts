@@ -15,7 +15,10 @@ export async function reservar(_prev: FormState, formData: FormData): Promise<Fo
 
   let reserva: Reserva;
   try {
-    reserva = await api<Reserva>("/bookings", { method: "POST", auth: true, body: { id_evento, cantidad } });
+    reserva = await api<Reserva>("/bookings", {
+      method: "POST", auth: true, body: { id_evento, cantidad },
+      captchaToken: String(formData.get("captchaToken") ?? ""),
+    });
   } catch (e) {
     if (e instanceof ApiError) return { message: e.message, fieldErrors: e.fieldErrors };
     throw e;
