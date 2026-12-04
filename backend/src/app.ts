@@ -19,10 +19,12 @@ import { TicketService } from "./modules/ticket/ticket.service";
 import { UserController } from "./modules/user/user.controller";
 import { createUserRouter } from "./modules/user/user.routes";
 import { UserService } from "./modules/user/user.service";
+import { createProtection, SecurityOptions } from "./security/protection";
 
 export interface AppOptions {
   /** Silencia el log de cada petición (útil en los tests). */
   quiet?: boolean;
+  security?: SecurityOptions;
 }
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -34,18 +36,20 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   const authService = new AuthService(repos.users);
   const bookingService = new BookingService(repos, transaction);
   const protect = authenticate(authService);
+  const protection = createProtection(pool, options.security);
 
   const app = express();
   if (!options.quiet) app.use(requestLogger);
   app.use(express.json());
+  app.use(protection.identity);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
-  app.use("/api/auth", createAuthRouter(new AuthController(authService)));
+  app.use("/api/auth", createAuthRouter(new AuthController(authService), protection));
   app.use("/api/users", createUserRouter(new UserController(new UserService(repos.users)), protect));
   app.use("/api/events", createEventRouter(new EventController(new EventService(repos.events)), protect));
-  app.use("/api/bookings", createBookingRouter(new BookingController(bookingService), protect));
+  app.use("/api/bookings", createBookingRouter(new BookingController(bookingService), protect, protection));
   app.use(
     "/api/tickets",
     createTicketRouter(new TicketController(new TicketService(repos.tickets, repos.bookings)), protect),

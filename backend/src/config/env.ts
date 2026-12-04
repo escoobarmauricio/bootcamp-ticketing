@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { readSecurityConfig } from "./security";
 
 const HINT = "Copia .env.example a .env y completa los valores (ver README)";
 
@@ -12,6 +13,7 @@ function required(...names: string[]): string {
 }
 
 export const env = {
+  security: readSecurityConfig(process.env),
   port: Number(process.env.PORT || 3000),
   /** Cadena de conexión de PostgreSQL, por ejemplo postgres://usuario:clave@127.0.0.1:5432/tickets */
   databaseUrl: required("DATABASE_URL"),

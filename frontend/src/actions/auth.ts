@@ -44,6 +44,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     const { token, user } = await api<AuthResponse>("/auth/register", {
       method: "POST",
       body: { nombre, email, password },
+      captchaToken: String(formData.get("captchaToken") ?? ""),
     });
     await createSession(token, user);
   } catch (e) {

@@ -6,6 +6,7 @@ import { MAX_ENTRADAS_POR_RESERVA } from "@/lib/config";
 import { formatPrecio } from "@/lib/format";
 import { Alert } from "../ui/Alert";
 import { SubmitButton } from "../ui/SubmitButton";
+import { Turnstile } from "../auth/Turnstile";
 
 /**
  * Selector de cantidad + botón "Reservar".
@@ -16,6 +17,7 @@ export function BookingForm({ eventoId, precio, stock }: { eventoId: string; pre
   const [state, action] = useActionState(reservar, undefined);
   const max = Math.min(stock, MAX_ENTRADAS_POR_RESERVA);
   const [cantidad, setCantidad] = useState(1);
+  const [captchaToken, setCaptchaToken] = useState("");
 
   if (stock === 0) {
     return (
@@ -54,7 +56,8 @@ export function BookingForm({ eventoId, precio, stock }: { eventoId: string; pre
 
       {state?.message && <Alert tone="error">{state.message}</Alert>}
 
-      <SubmitButton className="w-full" pendingText="Reservando…">
+      <Turnstile action="booking" token={captchaToken} onToken={setCaptchaToken} resetKey={state} />
+      <SubmitButton disabled={!captchaToken} className="w-full" pendingText="Reservando…">
         Reservar {cantidad === 1 ? "entrada" : `${cantidad} entradas`}
       </SubmitButton>
       <p className="text-center text-xs text-muted">Tenés 5 minutos para pagar antes de que se liberen.</p>

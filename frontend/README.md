@@ -33,6 +33,8 @@ Cuentas de prueba (después de `npm run seed` en el backend), contraseña `Ticke
 | `npm run lint` | Revisa el código con ESLint |
 | `npm run typecheck` | Revisa los tipos de TypeScript |
 
+Registro y reserva incluyen Turnstile. Configurar `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `API_PROXY_SECRET` en `.env.local`; el secreto debe coincidir con el backend. Las claves de prueba incluidas no detectan bots. Para claves reales, IP del cliente y producción: [`../docs/ANTIBOTS.md`](../docs/ANTIBOTS.md).
+
 ## Verificación de la integración (4/12/2026)
 
 - Backend: `npm run typecheck`, `npm run build` y las 24 pruebas de `npm test` aprobadas.

@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { register } from "@/actions/auth";
 import { Alert } from "../ui/Alert";
 import { Field } from "../ui/Field";
 import { SubmitButton } from "../ui/SubmitButton";
+import { Turnstile } from "./Turnstile";
 
 /** Registro: siempre crea una cuenta de comprador (rol "user"). */
 export function RegisterForm() {
   const next = useSearchParams().get("next") ?? "/";
   const [state, action] = useActionState(register, undefined);
+  const [captchaToken, setCaptchaToken] = useState("");
   const err = state?.fieldErrors ?? {};
 
   return (
@@ -33,7 +35,8 @@ export function RegisterForm() {
       />
       <Field label="Repetir contraseña" name="confirmar" type="password" autoComplete="new-password" required error={err.confirmar} />
 
-      <SubmitButton className="w-full" pendingText="Creando cuenta…">
+      <Turnstile action="register" token={captchaToken} onToken={setCaptchaToken} resetKey={state} />
+      <SubmitButton disabled={!captchaToken} className="w-full" pendingText="Creando cuenta…">
         Crear cuenta
       </SubmitButton>
 

@@ -3,6 +3,8 @@ import { toAmount } from "../../utils/validation";
 import { Booking, BookingState, NewBooking } from "./booking.types";
 
 export interface BookingRepository {
+  lockUser(userId: string): Promise<void>;
+  countPending(userId: string): Promise<number>;
   findById(id: string): Promise<Booking | undefined>;
   findByUser(userId: string): Promise<Booking[]>;
   /** Crea la reserva PENDING; vence en `holdSeconds` contados con el reloj de la base. */
@@ -43,6 +45,17 @@ const toDomain = (row: BookingRow): Booking => ({
 
 export class PgBookingRepository implements BookingRepository {
   constructor(private readonly db: Queryable) {}
+
+  async lockUser(userId: string) {
+    await this.db.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+  }
+
+  async countPending(userId: string) {
+    const { rows } = await this.db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM bookings WHERE id_usuario = $1 AND estado = 'PENDING' AND expires_at > statement_timestamp()", [userId],
+    );
+    return rows[0].n;
+  }
 
   async findById(id: string) {
     const { rows } = await this.db.query<BookingRow>(`SELECT ${COLUMNS} FROM bookings WHERE id = $1`, [id]);

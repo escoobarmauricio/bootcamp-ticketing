@@ -8,6 +8,8 @@ El **backend ya funciona de punta a punta**: se pueden registrar usuarios, crear
 
 El frontend de Tomás está integrado en `frontend/`: Next.js con React, cartelera con filtros y mapas, registro/login, reservas con cuenta regresiva, pago simulado, tickets QR y panel para eventos, validación y usuarios. Se conecta a la API actual con PostgreSQL. Para abrirlo, ver el [README](../README.md#abrir-la-aplicación-web).
 
+Protección contra abuso: Turnstile en registro y reservas, límites persistentes de intentos y máximo de 3 reservas pendientes por usuario. Localhost usa claves oficiales de prueba; la protección real del CAPTCHA requiere configurar las claves del equipo antes de publicar. Ver [ANTIBOTS.md](ANTIBOTS.md).
+
 ## Qué hay hecho
 
 | Módulo | Qué permite |
