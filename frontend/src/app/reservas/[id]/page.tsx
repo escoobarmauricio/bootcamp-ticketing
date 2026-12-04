@@ -28,7 +28,7 @@ async function Resumen({ params }: { params: Props["params"] }) {
   const { id } = await params;
   await requireUser(`/reservas/${id}`);
   const { reserva, evento } = await getReservaConEvento(id);
-  const total = evento.precio * reserva.cantidad;
+  const total = reserva.precioUnitario * reserva.cantidad;
   // La API marca EXPIRED con un job cada 30 s; mientras tanto, la fecha manda.
   const vencida = reserva.estado === "EXPIRED" || (reserva.estado === "PENDING" && new Date(reserva.expiresAt) <= new Date());
 
@@ -48,7 +48,7 @@ async function Resumen({ params }: { params: Props["params"] }) {
         </div>
         <div className="ticket-cut mx-0" />
         <dl className="space-y-2 p-6">
-          <Linea label={`${reserva.cantidad} × ${formatPrecio(evento.precio)}`} valor={formatPrecio(total)} />
+          <Linea label={`${reserva.cantidad} × ${formatPrecio(reserva.precioUnitario)}`} valor={formatPrecio(total)} />
           <Linea label="Cargo por servicio" valor={formatPrecio(0)} />
           <div className="flex justify-between border-t border-line pt-3 font-display text-xl font-bold">
             <dt>Total</dt>

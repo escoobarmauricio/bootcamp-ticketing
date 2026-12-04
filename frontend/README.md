@@ -6,11 +6,11 @@ Interfaz web de la plataforma de entradas: cartelera, detalle con mapa, reserva 
 
 ## Cómo levantarlo
 
-Necesitás el **backend corriendo** (ver [`../backend/README.md`](../backend/README.md) y [`../docs/MONGO-LOCAL.md`](../docs/MONGO-LOCAL.md)).
+Necesitás Node.js **20.9 o superior** y el **backend corriendo con PostgreSQL** (ver [`../backend/README.md`](../backend/README.md) y [`../docs/POSTGRES.md`](../docs/POSTGRES.md)).
 
 ```powershell
 cd frontend
-npm install
+npm ci
 Copy-Item .env.example .env.local   # solo la primera vez
 npm run dev                         # http://localhost:3001
 ```
@@ -33,6 +33,13 @@ Cuentas de prueba (después de `npm run seed` en el backend), contraseña `Ticke
 | `npm run lint` | Revisa el código con ESLint |
 | `npm run typecheck` | Revisa los tipos de TypeScript |
 
+## Verificación de la integración (4/12/2026)
+
+- Backend: `npm run typecheck`, `npm run build` y las 24 pruebas de `npm test` aprobadas.
+- Frontend: `npm run lint`, `npm run typecheck` y `npm run build` aprobados.
+- Recorrido automatizado temporal en Edge sobre la versión compilada y una API con PostgreSQL de prueba: cartelera y filtros, login/registro, cookies `httpOnly`, permisos, reserva, vencimiento, precio reservado con centavos, pago, ticket QR, validación manual y rechazo del segundo ingreso, creación de eventos con mapa, cambio de roles y vista móvil. Las 15 comprobaciones pasaron sin errores de JavaScript.
+- Se usó una base temporal independiente. La cámara física y el despliegue público quedan pendientes de prueba; el pago sigue siendo simulado.
+
 ## Cómo está armado
 
 **El navegador nunca llama directo a la API.** Las páginas son *Server Components* que piden los datos desde el servidor de Next, y los formularios usan *Server Actions*. Por eso:
@@ -41,7 +48,7 @@ Cuentas de prueba (después de `npm run seed` en el backend), contraseña `Ticke
 - El JWT se guarda en una cookie `httpOnly`: el JavaScript de la página no puede leerlo.
 
 ```
-Navegador ──► Next.js (3001) ──► API Express (3000) ──► MongoDB
+Navegador ──► Next.js (3001) ──► API Express (3000) ──► PostgreSQL
                páginas + actions     lib/api.ts
 ```
 
@@ -71,6 +78,11 @@ src/
 ```
 
 ## Cosas a tener en cuenta (Next 16)
+
+- `API_URL` se configura en `.env.local` y solo la usa el servidor de Next.js. El valor local es `http://localhost:3000/api`; si la API está en otro servidor, reemplazalo y reiniciá Next.js.
+- Los ids UUID y el orden de coordenadas `[longitud, latitud]` se toman tal como los entrega la API. El checkout usa `reserva.precioUnitario`, guardado por PostgreSQL al reservar, y los importes admiten centavos.
+- `npm run typecheck` genera primero los tipos de rutas: funciona también después de una instalación limpia, antes del primer `dev` o `build`.
+- La compilación descarga las fuentes de Google con `next/font`: necesita acceso a internet. Los mapas usan teselas de OpenStreetMap y la cámara requiere `localhost` o HTTPS.
 
 - **Cache Components está activado.** Todo lo que lee cookies, la URL (`params`, `searchParams`) o la API va dentro de un `<Suspense>` con un esqueleto de carga. Si te olvidás, `next dev` muestra un aviso en pantalla con la solución.
 - **`middleware.ts` ahora se llama `proxy.ts`.**

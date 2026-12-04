@@ -67,7 +67,7 @@ export function EventForm() {
 
       <Seccion titulo="Entradas">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Precio (ARS)" name="precio" type="number" min={0} step={1} required defaultValue={v.precio} error={err.precio} />
+          <Field label="Precio (ARS)" name="precio" type="number" min={0} step={0.01} required defaultValue={v.precio} error={err.precio} />
           <Field label="Cantidad disponible" name="stockDisponible" type="number" min={0} step={1} required defaultValue={v.stockDisponible} error={err.stockDisponible} />
         </div>
       </Seccion>

@@ -16,7 +16,7 @@ export interface Usuario {
 export interface Ubicacion {
   nombreLugar: string;
   ciudad: string;
-  /** [longitud, latitud]: el orden de MongoDB. Leaflet usa [latitud, longitud]. */
+  /** [longitud, latitud]: contrato de la API. Leaflet usa [latitud, longitud]. */
   coordenadas: [number, number];
 }
 
@@ -41,6 +41,8 @@ export interface Reserva {
   id_usuario: string;
   id_evento: string;
   cantidad: number;
+  /** Precio por entrada guardado al reservar; se respeta aunque cambie el evento. */
+  precioUnitario: number;
   estado: EstadoReserva;
   /** Hasta cuándo se mantiene bloqueado el stock si no se paga. */
   expiresAt: string;
