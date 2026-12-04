@@ -5,7 +5,7 @@ Proyecto final grupal del bootcamp: plataforma para **vender y reservar entradas
 | Parte | Tecnología | Estado |
 |---|---|---|
 | Backend (`/backend`) | Node.js, TypeScript, Express 5, PostgreSQL (`pg`, migraciones SQL), JWT, bcrypt, Zod | Base funcionando |
-| Frontend (`/frontend`) | React | Pendiente |
+| Frontend (`/frontend`) | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Leaflet y QR | Integrado |
 
 > **Resumen de avances, decisiones a discutir y tareas pendientes:** [`docs/PROGRESO.md`](docs/PROGRESO.md)
 
@@ -25,6 +25,25 @@ Proyecto final grupal del bootcamp: plataforma para **vender y reservar entradas
 Pruebas automáticas: `npm test` (levanta un PostgreSQL temporal propio; no toca tu base). ¿Venían de la versión con MongoDB? Para copiar esos datos: [`docs/MIGRAR-DESDE-MONGO.md`](docs/MIGRAR-DESDE-MONGO.md).
 
 Para probar los endpoints usa `backend/requests.http` (extensión *REST Client* de VS Code). La documentación de la API está en [`backend/README.md`](backend/README.md).
+
+## Abrir la aplicación web
+
+Con la API funcionando, abre otra terminal desde la raíz del repositorio:
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env.local   # solo la primera vez
+npm run dev
+```
+
+Abre **http://localhost:3001**. El frontend usa `API_URL=http://localhost:3000/api` para comunicarse con Express desde el servidor de Next.js. PostgreSQL sigue siendo la base de datos; no hace falta MongoDB ni configurar CORS para este frontend.
+
+Después del seed, puedes ingresar con `lucia@tickets.io` (comprador), `organizer@tickets.io` (organizador) o `admin@tickets.io` (administrador), todos con contraseña `Tickets2026`.
+
+Incluye cartelera con filtros, mapas, registro e ingreso, reserva con cuenta regresiva, pago simulado, tickets QR y panel de eventos, validación y usuarios. El checkout respeta el precio guardado al reservar y muestra los centavos. Guía y comandos de verificación: [`frontend/README.md`](frontend/README.md).
+
+Frontend desarrollado por **Tomás Acosta**, incorporado desde [`tony9928-creator/Ticketing-app`](https://github.com/tony9928-creator/Ticketing-app/commit/08aab8c36fe9dd6b402f5cc3db6bcbc1f0614671), conservando la autoría del commit y adaptándolo a la API PostgreSQL del equipo.
 
 ## Trabajo en equipo
 
@@ -59,6 +78,7 @@ bootcamp-ticketing/
 │   ├── POSTGRES.md            # instalar y configurar PostgreSQL
 │   ├── MIGRAR-DESDE-MONGO.md  # copiar los datos de la versión anterior (MongoDB)
 │   └── PROGRESO.md     # qué está hecho, decisiones a discutir y qué falta
+├── frontend/           # aplicación web (ver frontend/README.md)
 └── backend/
     ├── README.md       # documentación de la API y de las reglas de negocio
     ├── requests.http   # pruebas manuales de todos los endpoints

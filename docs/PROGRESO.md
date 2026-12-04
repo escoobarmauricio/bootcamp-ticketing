@@ -1,12 +1,12 @@
 # Estado del proyecto
 
-_Última actualización: 10 de noviembre de 2026 (migración a PostgreSQL)_
+_Última actualización: 4 de diciembre de 2026 (integración del frontend de Tomás)_
 
 ## En pocas palabras
 
 El **backend ya funciona de punta a punta**: se pueden registrar usuarios, crear eventos, reservar entradas (bloqueando el stock 5 minutos), pagar (simulado) y recibir un ticket con código QR, que además se puede validar en la puerta del evento. Quedó probado con 24 pruebas automáticas, incluyendo compras simultáneas.
 
-Lo que falta es ampliar el backend (tareas abajo) y construir el frontend en React.
+El frontend de Tomás está integrado en `frontend/`: Next.js con React, cartelera con filtros y mapas, registro/login, reservas con cuenta regresiva, pago simulado, tickets QR y panel para eventos, validación y usuarios. Se conecta a la API actual con PostgreSQL. Para abrirlo, ver el [README](../README.md#abrir-la-aplicación-web).
 
 ## Qué hay hecho
 
@@ -61,11 +61,11 @@ Cuando el equipo decida, anótenlo aquí para que quede a la vista:
 
 | # | Tarea | Detalle |
 |---|---|---|
-| 1 | **CORS** | Imprescindible para que el frontend en React pueda llamar a la API (instalar `cors` y permitir el origen del front). |
+| 1 | **CORS (solo si se agrega un cliente directo)** | El frontend actual llama a Express desde el servidor de Next.js y no necesita CORS. Evaluarlo si se agregan llamadas desde otro origen en el navegador. |
 | 2 | Editar y eliminar eventos | `PATCH`/`DELETE /events/:id`. Definir si un `organizer` solo toca los suyos (habría que agregar el campo `organizador` al evento). |
 | 3 | Cancelar una reserva pendiente | Que el usuario libere su stock antes de los 5 minutos. |
 | 4 | Listados para organizer/admin | Reservas y tickets por evento, ventas totales. |
-| 5 | Imagen del QR | Endpoint que devuelva el QR como imagen (librería `qrcode`) a partir del `codigoQR`. |
+| 5 | Imagen del QR (opcional en la API) | El frontend ya dibuja el QR con `qrcode.react`. Un endpoint de imagen solo hace falta para otros clientes. |
 | 6 | Pago real | Reemplazar el pago simulado por Mercado Pago (si el equipo lo decide). |
 | 7 | ~~Tests automáticos~~ | Hecho: `npm test` (node:test + PostgreSQL temporal) cubre stock, pagos, expiración, QR, concurrencia y rollbacks. |
 | 8 | Documentación interactiva | Swagger/OpenAPI en `/api/docs`. |
