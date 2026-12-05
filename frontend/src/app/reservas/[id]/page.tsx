@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Checkout } from "@/components/bookings/Checkout";
+import { PaymentNotice } from "@/components/bookings/PaymentNotice";
+import { api } from "@/lib/api";
+import type { PaymentState } from "@/lib/types";
 import { EventPoster } from "@/components/events/EventPoster";
 import { Alert } from "@/components/ui/Alert";
 import { getReservaConEvento, getTicketDeReserva, requireUser } from "@/lib/data";
@@ -12,22 +15,26 @@ export const metadata: Metadata = { title: "Tu reserva" };
 type Props = PageProps<"/reservas/[id]">;
 
 /** Pantalla de pago de una reserva: /reservas/<id> */
-export default function ReservaPage({ params }: Props) {
+export default function ReservaPage({ params, searchParams }: Props) {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10">
       <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Checkout</p>
       <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Confirmá tu compra</h1>
       <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-3xl bg-line/60" />}>
-        <Resumen params={params} />
+        <Resumen params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Resumen({ params }: { params: Props["params"] }) {
+async function Resumen({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const { id } = await params;
   await requireUser(`/reservas/${id}`);
   const { reserva, evento } = await getReservaConEvento(id);
+  const payment = await api<PaymentState>(`/payments/bookings/${id}`, { auth: true });
+  const returning = (await searchParams).pago === "retorno";
+  const awaitingPayment = payment.status === "PENDING" || (returning && !payment.status);
+  const paymentBlocked = awaitingPayment || payment.status === "REVIEW_REQUIRED" || payment.status === "REFUNDED";
   const total = reserva.precioUnitario * reserva.cantidad;
   // La API marca EXPIRED con un job cada 30 s; mientras tanto, la fecha manda.
   const vencida = reserva.estado === "EXPIRED" || (reserva.estado === "PENDING" && new Date(reserva.expiresAt) <= new Date());
@@ -58,9 +65,10 @@ async function Resumen({ params }: { params: Props["params"] }) {
       </div>
 
       <div className="md:pt-2">
-        {reserva.estado === "COMPLETED" ? (
+        <PaymentNotice payment={payment} returning={returning} />
+        {reserva.estado === "COMPLETED" && payment.status !== "REFUNDED" ? (
           <Pagada reservaId={reserva.id} />
-        ) : vencida ? (
+        ) : paymentBlocked ? null : vencida ? (
           <div className="space-y-4">
             <Alert tone="warn">Esta reserva venció y las entradas se liberaron.</Alert>
             <Link href={`/eventos/${evento.id}`} className="flex justify-center rounded-xl bg-ink px-5 py-3 font-semibold text-paper">
@@ -68,7 +76,7 @@ async function Resumen({ params }: { params: Props["params"] }) {
             </Link>
           </div>
         ) : (
-          <Checkout reservaId={reserva.id} expiresAt={reserva.expiresAt} eventoId={evento.id} />
+          <Checkout reservaId={reserva.id} expiresAt={reserva.expiresAt} eventoId={evento.id} mercadoPago={payment.mode === "mercadopago_test"} gratis={reserva.precioUnitario === 0} />
         )}
       </div>
     </div>

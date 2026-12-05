@@ -13,7 +13,7 @@ const restante = (iso: string) => Math.max(new Date(iso).getTime() - Date.now(),
  * Cuenta regresiva + botón de pago de una reserva PENDING.
  * Cuando el tiempo llega a cero, se bloquea el pago: la API ya liberó (o liberará) el stock.
  */
-export function Checkout({ reservaId, expiresAt, eventoId }: { reservaId: string; expiresAt: string; eventoId: string }) {
+export function Checkout({ reservaId, expiresAt, eventoId, mercadoPago, gratis }: { reservaId: string; expiresAt: string; eventoId: string; mercadoPago: boolean; gratis: boolean }) {
   // Arranca en null para que el servidor y el navegador dibujen lo mismo (el reloj solo corre en el navegador).
   const [ms, setMs] = useState<number | null>(null);
   const [state, action] = useActionState(pagar, undefined);
@@ -60,9 +60,9 @@ export function Checkout({ reservaId, expiresAt, eventoId }: { reservaId: string
       {state?.message && <Alert tone="error">{state.message}</Alert>}
 
       <SubmitButton className="w-full" pendingText="Procesando pago…">
-        Pagar ahora
+        {gratis ? "Confirmar entrada gratuita" : mercadoPago ? "Pagar con Mercado Pago" : "Pagar ahora"}
       </SubmitButton>
-      <p className="text-center text-xs text-muted">Pago simulado: no se cobra nada real.</p>
+      <p className="text-center text-xs text-muted">{gratis ? "Esta reserva no tiene costo." : mercadoPago ? "Entorno de prueba: usá la cuenta compradora y las tarjetas de prueba de Mercado Pago." : "Pago simulado: no se cobra nada real."}</p>
     </form>
   );
 }

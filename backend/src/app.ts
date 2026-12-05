@@ -20,11 +20,15 @@ import { UserController } from "./modules/user/user.controller";
 import { createUserRouter } from "./modules/user/user.routes";
 import { UserService } from "./modules/user/user.service";
 import { createProtection, SecurityOptions } from "./security/protection";
+import { PaymentOptions, PaymentService } from "./modules/payment/payment.service";
+import { createPaymentRouter } from "./modules/payment/payment.routes";
+import { env } from "./config/env";
 
 export interface AppOptions {
   /** Silencia el log de cada petición (útil en los tests). */
   quiet?: boolean;
   security?: SecurityOptions;
+  payments?: PaymentOptions;
 }
 
 export function createApp(pool: Pool, options: AppOptions = {}) {
@@ -34,9 +38,10 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   const transaction = createTransactionRunner(pool);
 
   const authService = new AuthService(repos.users);
-  const bookingService = new BookingService(repos, transaction);
+  const bookingService = new BookingService(repos, transaction, undefined, (options.payments?.config ?? env.payments).provider);
   const protect = authenticate(authService);
   const protection = createProtection(pool, options.security);
+  const paymentService = new PaymentService(pool, bookingService, options.payments);
 
   const app = express();
   if (!options.quiet) app.use(requestLogger);
@@ -49,7 +54,8 @@ export function createApp(pool: Pool, options: AppOptions = {}) {
   app.use("/api/auth", createAuthRouter(new AuthController(authService), protection));
   app.use("/api/users", createUserRouter(new UserController(new UserService(repos.users)), protect));
   app.use("/api/events", createEventRouter(new EventController(new EventService(repos.events)), protect));
-  app.use("/api/bookings", createBookingRouter(new BookingController(bookingService), protect, protection));
+  app.use("/api/bookings", createBookingRouter(new BookingController(bookingService), protect, protection, paymentService));
+  app.use("/api/payments", createPaymentRouter(paymentService, protect, protection));
   app.use(
     "/api/tickets",
     createTicketRouter(new TicketController(new TicketService(repos.tickets, repos.bookings)), protect),

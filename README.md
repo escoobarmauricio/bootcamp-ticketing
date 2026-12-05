@@ -51,6 +51,10 @@ Turnstile verifica registro y reservas desde Express. Hay límites de intentos p
 
 Los `.env.example` usan claves de prueba para localhost: **no detectan bots reales**. En una instalación existente, agregar las variables nuevas y ejecutar `npm run db:migrate`. Para activar claves reales y configurar el alojamiento: [`docs/ANTIBOTS.md`](docs/ANTIBOTS.md). La API rechaza la configuración de prueba en producción.
 
+## Pagos de prueba
+
+El proyecto incluye Checkout Pro de Mercado Pago y confirmación por webhook firmado. Se activa únicamente con un vendedor de prueba; por defecto sigue disponible el pago simulado. Configuración, prueba desde localhost y casos que requieren revisión: [`docs/PAGOS.md`](docs/PAGOS.md).
+
 ## Trabajo en equipo
 
 ### Reglas básicas

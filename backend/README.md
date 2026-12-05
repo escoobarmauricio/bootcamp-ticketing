@@ -33,6 +33,10 @@ npm run dev               # http://localhost:3000/api
 | `TURNSTILE_HOSTNAMES` | En live | Dominios autorizados, separados por comas y sin protocolo |
 | `API_PROXY_SECRET` | Sí | Secreto compartido con Next.js; mínimo 32 caracteres |
 | `MAX_PENDING_BOOKINGS` | No | Máximo de reservas vigentes sin pagar por usuario; por defecto 3 |
+| `PAYMENT_PROVIDER` | No | `simulated` por defecto; `mercadopago_test` activa Checkout Pro con cuentas de prueba |
+| `MP_ACCESS_TOKEN`, `MP_TEST_SELLER_ID` | En Mercado Pago | Credencial e ID del vendedor de prueba; nunca del comprador ni del frontend |
+| `MP_WEBHOOK_SECRET` | En Mercado Pago | Firma secreta del panel de Webhooks |
+| `MP_WEBHOOK_URL`, `MP_RETURN_BASE_URL` | En Mercado Pago | URLs públicas HTTPS de notificaciones y retorno |
 
 Otros comandos: `npm test`, `npm run build`, `npm start`, `npm run typecheck`, `npm run migrate:mongo` (ver `docs/MIGRAR-DESDE-MONGO.md`).
 
@@ -92,6 +96,10 @@ El registro público siempre crea `user`.
 | POST | `/bookings` | 🔒 | `{ id_evento, cantidad }` (1–10) → `201` reserva `PENDING` |
 | GET | `/bookings/me` | 🔒 | Mis reservas |
 | POST | `/bookings/:id/pay` | 🔒 dueño | Pago simulado → `200 { booking, ticket }` |
+| POST | `/bookings/:id/checkout` | 🔒 dueño | Checkout de Mercado Pago, o pago simulado/gratuito según configuración |
+| GET | `/payments/bookings/:id` | 🔒 dueño | Estado de confirmación y referencia del pago |
+| GET | `/payments/reviews` | 🔒 admin | Pagos que requieren revisión manual |
+| POST | `/payments/webhooks/mercadopago` | Firma HMAC | Consulta y confirma el pago desde Mercado Pago; no usa sesión ni CAPTCHA |
 | GET | `/tickets/me` | 🔒 | Mis tickets |
 | GET | `/tickets/:id` | 🔒 dueño o admin | Detalle del ticket |
 | POST | `/tickets/validate` | 🔒 admin, organizer | `{ codigoQR }` → ticket `USADO` |
@@ -134,11 +142,11 @@ migrations/                   # 001_esquema_inicial.sql ...
 tests/                        # npm test
 ```
 
-Controllers solo manejan req/res (`try/catch` + `next(error)`); la lógica vive en los services; solo los repositories escriben SQL (siempre con parámetros `$1, $2…`).
+Controllers manejan req/res (`try/catch` + `next(error)`); la lógica vive en los services y el acceso habitual a datos en los repositories. `PaymentService` coordina la transacción de confirmación y su registro de pagos. El SQL usa parámetros `$1, $2…`.
 
 ## Límites conocidos
 
-- El pago es **simulado**: no hay pasarela. `POST /bookings/:id/pay` representa el pago aprobado.
+- El pago es simulado por defecto. Con `PAYMENT_PROVIDER=mercadopago_test`, `/bookings/:id/pay` rechaza entradas con precio y solamente el webhook confirma el cobro. Configuración y límites: [`../docs/PAGOS.md`](../docs/PAGOS.md).
 - `codigoQR` es el texto a codificar; la imagen del QR la genera el frontend.
 - Los ids pasaron de ObjectId (24 hex) a UUID: los ids y tokens JWT de la versión MongoDB ya no valen (hay que volver a iniciar sesión).
 

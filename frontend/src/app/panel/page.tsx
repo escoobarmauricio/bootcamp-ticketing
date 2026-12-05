@@ -27,7 +27,8 @@ async function Accesos() {
     { href: "/panel/eventos/nuevo", titulo: "Crear evento", texto: "Publicá un evento nuevo con su lugar, precio y entradas.", icono: "＋" },
     { href: "/panel/validar", titulo: "Validar entradas", texto: "Escaneá los QR en la puerta del evento.", icono: "⌁" },
     ...(user.rol === "admin"
-      ? [{ href: "/panel/usuarios", titulo: "Usuarios", texto: "Mirá las cuentas y asigná roles.", icono: "◎" }]
+      ? [{ href: "/panel/usuarios", titulo: "Usuarios", texto: "Mirá las cuentas y asigná roles.", icono: "◎" },
+        { href: "/panel/pagos", titulo: "Pagos por revisar", texto: "Consultá pagos fuera de plazo o con diferencias.", icono: "$" }]
       : []),
   ];
 

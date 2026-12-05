@@ -35,12 +35,15 @@ Cuentas de prueba (después de `npm run seed` en el backend), contraseña `Ticke
 
 Registro y reserva incluyen Turnstile. Configurar `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `API_PROXY_SECRET` en `.env.local`; el secreto debe coincidir con el backend. Las claves de prueba incluidas no detectan bots. Para claves reales, IP del cliente y producción: [`../docs/ANTIBOTS.md`](../docs/ANTIBOTS.md).
 
-## Verificación de la integración (4/12/2026)
+El checkout admite Mercado Pago con cuentas de prueba. La vuelta desde el proveedor muestra el estado consultado en la API; el webhook confirma la compra y habilita el QR. El administrador puede ver pagos que requieren intervención en `/panel/pagos`. Configuración exclusivamente en el backend: [`../docs/PAGOS.md`](../docs/PAGOS.md).
 
-- Backend: `npm run typecheck`, `npm run build` y las 24 pruebas de `npm test` aprobadas.
+## Verificación de la integración (5/12/2026)
+
+- Backend: `npm run typecheck`, `npm run build` y las 59 pruebas de `npm test` aprobadas.
 - Frontend: `npm run lint`, `npm run typecheck` y `npm run build` aprobados.
 - Recorrido automatizado temporal en Edge sobre la versión compilada y una API con PostgreSQL de prueba: cartelera y filtros, login/registro, cookies `httpOnly`, permisos, reserva, vencimiento, precio reservado con centavos, pago, ticket QR, validación manual y rechazo del segundo ingreso, creación de eventos con mapa, cambio de roles y vista móvil. Las 15 comprobaciones pasaron sin errores de JavaScript.
-- Se usó una base temporal independiente. La cámara física y el despliegue público quedan pendientes de prueba; el pago sigue siendo simulado.
+- Pagos: 11 comprobaciones adicionales en Edge con PostgreSQL temporal y respuestas controladas del proveedor: redirección, retorno no confiable, actualización automática, rechazo, aprobación, duplicados, revisión administrativa y reembolso con QR cancelado. Sin errores de JavaScript.
+- El 5/12/2026 se completó además una compra con cuentas y tarjeta de prueba reales del proveedor: aprobación, webhook automático, retorno y ticket QR válido en la copia local. Sin dinero real. La cámara física y el despliegue público quedan pendientes de verificación.
 
 ## Cómo está armado
 
