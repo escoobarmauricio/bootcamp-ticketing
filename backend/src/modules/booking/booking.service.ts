@@ -22,6 +22,7 @@ export class BookingService {
     private readonly repos: Repositories,
     private readonly transaction: TransactionRunner,
     private readonly holdMinutes = env.bookingHoldMinutes,
+    private readonly paymentProvider = env.payments.provider,
   ) {}
 
   listMine(userId: string): Promise<Booking[]> {
@@ -72,6 +73,9 @@ export class BookingService {
     const booking = await this.repos.bookings.findById(bookingId);
     if (!booking) throw AppError.notFound("Reserva no encontrada");
     if (booking.id_usuario !== actor.userId) throw AppError.forbidden("Solo puedes pagar tus propias reservas");
+    if (this.paymentProvider !== "simulated" && booking.precioUnitario !== 0) {
+      throw AppError.conflict("Este pago debe confirmarse mediante Mercado Pago");
+    }
     if (booking.estado === "COMPLETED") throw AppError.conflict("La reserva ya fue pagada");
 
     const result = await this.transaction(async ({ bookings, tickets }) => {

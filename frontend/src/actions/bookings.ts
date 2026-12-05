@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { getSessionUser } from "@/lib/session";
-import type { FormState, PagoResponse, Reserva } from "@/lib/types";
+import type { FormState, CheckoutResponse, Reserva } from "@/lib/types";
 
 /** Reserva entradas: la API descuenta el stock y lo bloquea por unos minutos. */
 export async function reservar(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -26,16 +26,17 @@ export async function reservar(_prev: FormState, formData: FormData): Promise<Fo
   redirect(`/reservas/${reserva.id}`);
 }
 
-/** Pago simulado: completa la reserva y la API emite el ticket con su código QR. */
+/** Abre el checkout; el webhook confirma los pagos de Mercado Pago. */
 export async function pagar(_prev: FormState, formData: FormData): Promise<FormState> {
   const reservaId = String(formData.get("reservaId") ?? "");
 
-  let pago: PagoResponse;
+  let pago: CheckoutResponse;
   try {
-    pago = await api<PagoResponse>(`/bookings/${reservaId}/pay`, { method: "POST", auth: true });
+    pago = await api<CheckoutResponse>(`/bookings/${reservaId}/checkout`, { method: "POST", auth: true });
   } catch (e) {
     if (e instanceof ApiError) return { message: e.message };
     throw e;
   }
+  if (pago.mode === "mercadopago_test") redirect(pago.checkoutUrl);
   redirect(`/mis-tickets/${pago.ticket.id}?nuevo=1`);
 }

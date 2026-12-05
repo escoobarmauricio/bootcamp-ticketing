@@ -14,6 +14,7 @@ export const RATE_POLICIES = {
   loginAccount: { limit: 10, seconds: 900 },
   bookingIp: { limit: 60, seconds: 60 },
   bookingUser: { limit: 20, seconds: 60 },
+  webhookIp: { limit: 300, seconds: 60 },
 };
 export interface SecurityOptions {
   turnstile?: TurnstileConfig;
@@ -59,6 +60,8 @@ export function createProtection(pool: Pool, options: SecurityOptions = {}) {
     register: [limit("registerIp", "ip")],
     login: [limit("loginIp", "ip"), limit("loginAccount", "account")],
     booking: [limit("bookingIp", "ip"), limit("bookingUser", "user")],
+    checkout: [limit("bookingIp", "ip"), limit("bookingUser", "user")],
+    webhook: limit("webhookIp", "ip"),
     captcha,
   };
 }

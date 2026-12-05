@@ -25,7 +25,7 @@ describe("migraciones y restricciones", () => {
   test("volver a migrar no hace nada (las migraciones quedan registradas)", async () => {
     assert.deepEqual(await runMigrations(ctx.pool), []);
     const { rows } = await ctx.pool.query("SELECT nombre FROM schema_migrations ORDER BY nombre");
-    assert.deepEqual(rows.map((r) => r.nombre), ["001_esquema_inicial.sql", "002_proteccion_abuso.sql"]);
+    assert.deepEqual(rows.map((r) => r.nombre), ["001_esquema_inicial.sql", "002_proteccion_abuso.sql", "003_pagos_mercadopago.sql", "004_orders_mercadopago.sql"]);
   });
 
   test("la base rechaza stock negativo, ticket duplicado, email en mayúsculas y estados inválidos", async () => {

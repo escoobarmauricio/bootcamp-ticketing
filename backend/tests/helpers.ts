@@ -42,7 +42,7 @@ export async function startTestContext(options: AppOptions = {}): Promise<TestCo
 
 /** Vacía las tablas de la base de PRUEBAS entre test y test. */
 export async function resetDb(pool: Pool) {
-  await pool.query("TRUNCATE captcha_tokens, request_limits, tickets, bookings, events, users RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE provider_payments, payment_checkouts, captcha_tokens, request_limits, tickets, bookings, events, users RESTART IDENTITY CASCADE");
 }
 
 export interface ApiResponse {

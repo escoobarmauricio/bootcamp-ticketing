@@ -10,5 +10,6 @@ process.env.TURNSTILE_MODE = "test";
 process.env.TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA";
 process.env.API_PROXY_SECRET = "secreto-proxy-solo-pruebas-automaticas";
 process.env.MAX_PENDING_BOOKINGS = "3";
+process.env.PAYMENT_PROVIDER = "simulated";
 
 export {};

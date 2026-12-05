@@ -71,6 +71,16 @@ export interface PagoResponse {
   ticket: Ticket;
 }
 
+export type CheckoutResponse =
+  | { mode: "mercadopago_test"; checkoutUrl: string }
+  | ({ mode: "simulated" | "free" } & PagoResponse);
+
+export interface PaymentState {
+  mode: "simulated" | "mercadopago_test";
+  status: "PENDING" | "CONFIRMED" | "REJECTED" | "REVIEW_REQUIRED" | "REFUNDED" | null;
+  reference: string | null;
+}
+
 /** Formato de error único del backend. */
 export interface ApiErrorBody {
   success: false;
